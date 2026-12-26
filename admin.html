@@ -7,13 +7,13 @@
   <style>
     * { box-sizing: border-box; }
     body { font-family: Arial, sans-serif; background: #f0f4f8; margin: 0; padding: 15px; color: #1e293b; }
-    .container { max-width: 550px; margin: 20px auto; background: #ffffff; padding: 20px; border-radius: 10px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+    .container { max-width: 580px; margin: 20px auto; background: #ffffff; padding: 20px; border-radius: 10px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
     h2, h3 { color: #123c67; text-align: center; margin-top: 0; }
     input, textarea, select, button { width: 100%; padding: 11px; margin: 8px 0; border-radius: 6px; border: 1px solid #cbd5e1; font-size: 15px; }
     button { background: #123c67; color: white; border: none; font-weight: bold; cursor: pointer; }
     button:hover { background: #155b91; }
     .btn-logout { background: #dc2626; margin-top: 15px; }
-    .btn-del { background: #ef4444; padding: 6px 10px; width: auto; font-size: 13px; margin-top: 8px; }
+    .btn-del { background: #ef4444; padding: 6px 12px; width: auto; font-size: 13px; margin-top: 8px; }
     .msg { text-align: center; font-size: 14px; margin-top: 8px; font-weight: bold; }
     .error { color: #dc2626; }
     .success { color: #16a34a; }
@@ -23,7 +23,12 @@
     .video-box { position: relative; width: 100%; padding-bottom: 56.25%; margin-top: 8px; border-radius: 6px; overflow: hidden; }
     .video-box iframe { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: 0; }
     .badge { display: inline-block; background: #e0f2fe; color: #0369a1; padding: 3px 8px; border-radius: 4px; font-size: 12px; font-weight: bold; }
+    .badge-gallery { background: #fef3c7; color: #92400e; }
+    .badge-main { background: #dcfce7; color: #166534; }
     .back-link { display: block; text-align: center; margin-top: 15px; color: #155b91; text-decoration: none; font-weight: bold; }
+    .tab-bar { display: flex; gap: 8px; margin: 16px 0 10px; }
+    .tab-btn { flex: 1; padding: 10px; background: #e2e8f0; color: #123c67; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 14px; }
+    .tab-btn.active { background: #123c67; color: #fff; }
   </style>
 </head>
 <body>
@@ -44,6 +49,12 @@
     <h2>📋 Admin Dashboard</h2>
     <p style="text-align:center; font-size:13px; color:#475569;">लॉगिन: <span id="userEmail"></span></p>
 
+    <label><b>कहाँ अपलोड करना है?</b></label>
+    <select id="targetCollection">
+      <option value="gallery_posts">🖼️ फ़ोटो गैलरी (gallery.html में दिखाएँ)</option>
+      <option value="school_posts">🏠 मेन पेज (index.html में दिखाएँ)</option>
+    </select>
+
     <label><b>श्रेणी चुनें:</b></label>
     <select id="category">
       <option value="सूचना">📢 सूचना जारी करें</option>
@@ -57,18 +68,26 @@
 
     <input type="text" id="title" placeholder="शीर्षक लिखें (जैसे: आज की प्रार्थना सभा)">
     <textarea id="content" rows="4" placeholder="कविता, सूचना या गतिविधि का विवरण लिखें..."></textarea>
+
     <label style="display:block;margin-top:10px;font-weight:bold;">मोबाइल से फोटो चुनें (वैकल्पिक):</label>
-<input type="file" id="postImageFile" accept="image/*" style="margin:6px 0 8px;width:100%;">
-<p id="uploadStatus" style="font-size:13px;color:#123c67;margin:4px 0;"></p>
+    <input type="file" id="postImageFile" accept="image/*" style="margin:6px 0 8px;width:100%;">
+    <p id="uploadStatus" style="font-size:13px;color:#123c67;margin:4px 0;"></p>
 
     <input type="url" id="imageUrl" placeholder="फोटो का लिंक (वैकल्पिक / Optional)">
-    <input type="url" id="videoUrl" placeholder="YouTube वीडियो का लिंक (वैकल्पिक / Optional)">
+    <input type="url" id="videoUrl" placeholder="YouTube / Instagram वीडियो का लिंक (वैकल्पिक / Optional)">
 
     <button onclick="publishPost()" id="publishBtn">Publish करें</button>
     <p id="postMsg" class="msg"></p>
 
     <hr style="margin:20px 0; border:0; border-top:1px solid #cbd5e1;">
-    <h3>पहले से जोड़ी गई पोस्ट</h3>
+    <h3>सभी पोस्ट कंट्रोल करें (डिलीट करें)</h3>
+
+    <!-- दोनों पेज के लिए अलग टैब -->
+    <div class="tab-bar">
+      <button class="tab-btn active" id="tabGallery" onclick="switchTab('gallery_posts')">🖼️ गैलरी की पोस्ट</button>
+      <button class="tab-btn" id="tabMain" onclick="switchTab('school_posts')">🏠 मेन पेज की पोस्ट</button>
+    </div>
+
     <div id="postsList">लोड हो रहा है...</div>
 
     <button class="btn-logout" onclick="logoutUser()">लॉगआउट करें</button>
@@ -94,28 +113,38 @@
     const app = initializeApp(firebaseConfig);
     const auth = getAuth(app);
     const db = getFirestore(app);
-   function compressImage(file, maxWidth = 800, quality = 0.7) {
-  return new Promise((resolve) => {
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const img = new Image();
-      img.onload = () => {
-        const canvas = document.createElement("canvas");
-        let w = img.width, h = img.height;
-        if (w > maxWidth) { h = Math.round((h * maxWidth) / w); w = maxWidth; }
-        canvas.width = w; canvas.height = h;
-        canvas.getContext("2d").drawImage(img, 0, 0, w, h);
-        resolve(canvas.toDataURL("image/jpeg", quality));
-      };
-      img.src = e.target.result;
+
+    let currentTab = "gallery_posts";
+
+    window.switchTab = (colName) => {
+      currentTab = colName;
+      document.getElementById("tabGallery").classList.toggle("active", colName === "gallery_posts");
+      document.getElementById("tabMain").classList.toggle("active", colName === "school_posts");
+      loadPosts();
     };
-    reader.readAsDataURL(file);
-  });
-}
-   function getYouTubeId(url) {
+
+    function compressImage(file, maxWidth = 800, quality = 0.7) {
+      return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            const canvas = document.createElement("canvas");
+            let w = img.width, h = img.height;
+            if (w > maxWidth) { h = Math.round((h * maxWidth) / w); w = maxWidth; }
+            canvas.width = w; canvas.height = h;
+            canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+            resolve(canvas.toDataURL("image/jpeg", quality));
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function getYouTubeId(url) {
       if (!url) return null;
-      const regExp = /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/;
-      const match = url.match(regExp);
+      const match = url.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
       return match ? match[1] : null;
     }
 
@@ -144,6 +173,7 @@
     window.logoutUser = () => signOut(auth);
 
     window.publishPost = async () => {
+      const targetCol = document.getElementById('targetCollection').value;
       const category = document.getElementById('category').value;
       const title = document.getElementById('title').value.trim();
       const content = document.getElementById('content').value.trim();
@@ -158,18 +188,18 @@
         return;
       }
 
-     const fileInput = document.getElementById("postImageFile");
-const statusText = document.getElementById("uploadStatus");
-if (fileInput && fileInput.files.length > 0) {
-  statusText.innerText = "फोटो तैयार हो रही है...";
-  imageUrl = await compressImage(fileInput.files[0]);
-  statusText.innerText = "फोटो जुड़ गई!";
-}
- 
+      const fileInput = document.getElementById("postImageFile");
+      const statusText = document.getElementById("uploadStatus");
+      if (fileInput && fileInput.files.length > 0) {
+        statusText.innerText = "फोटो तैयार हो रही है...";
+        imageUrl = await compressImage(fileInput.files[0]);
+        statusText.innerText = "फोटो जुड़ गई!";
+      }
+
       btn.disabled = true;
       btn.innerText = "सेव हो रहा है...";
       try {
-        await addDoc(collection(db, "school_posts"), {
+        await addDoc(collection(db, targetCol), {
           category,
           title,
           content,
@@ -178,14 +208,14 @@ if (fileInput && fileInput.files.length > 0) {
           createdAt: serverTimestamp()
         });
         postMsg.className = "msg success";
-        postMsg.innerText = "पोस्ट सफलतापूर्वक सेव हो गई!";
+        postMsg.innerText = targetCol === "gallery_posts" ? "फ़ोटो गैलरी में सफलतापूर्वक जुड़ गई!" : "मेन पेज पर सफलतापूर्वक जुड़ गई!";
         document.getElementById('title').value = "";
         document.getElementById('content').value = "";
         document.getElementById('imageUrl').value = "";
-      if (fileInput) fileInput.value = "";
-if (statusText) statusText.innerText = "";
-    document.getElementById('videoUrl').value = "";
-        loadPosts();
+        if (fileInput) fileInput.value = "";
+        if (statusText) statusText.innerText = "";
+        document.getElementById('videoUrl').value = "";
+        switchTab(targetCol);
       } catch (e) {
         postMsg.className = "msg error";
         postMsg.innerText = "एरर: " + e.message;
@@ -198,29 +228,34 @@ if (statusText) statusText.innerText = "";
       const list = document.getElementById('postsList');
       list.innerHTML = "लोड हो रहा है...";
       try {
-        const q = query(collection(db, "school_posts"), orderBy("createdAt", "desc"));
+        const q = query(collection(db, currentTab), orderBy("createdAt", "desc"));
         const snap = await getDocs(q);
         if (snap.empty) {
-          list.innerHTML = "<p style='text-align:center; color:#64748b;'>अभी कोई पोस्ट नहीं है।</p>";
+          list.innerHTML = "<p style='text-align:center; color:#64748b;'>इस सेक्शन में अभी कोई पोस्ट नहीं है।</p>";
           return;
         }
         list.innerHTML = "";
+        const placeBadge = currentTab === "gallery_posts"
+          ? `<span class="badge badge-gallery">गैलरी</span>`
+          : `<span class="badge badge-main">मेन पेज</span>`;
+
         snap.forEach((docSnap) => {
           const d = docSnap.data();
           const imgHtml = d.imageUrl ? `<img src="${d.imageUrl}" alt="${d.title}">` : "";
           const ytId = getYouTubeId(d.videoUrl);
-const igMatch = d.videoUrl ? d.videoUrl.match(/instagram\.com\/(?:reel|p|tv)\/([a-zA-Z0-9_-]+)/) : null;
-const videoHtml = ytId
-  ? `<div class="video-box"><iframe src="https://www.youtube.com/embed/${ytId}" allowfullscreen></iframe></div>`
-  : (igMatch ? `<div style="margin-top:8px;"><iframe src="https://www.instagram.com/p/${igMatch[1]}/embed/" width="100%" height="450" frameborder="0" scrolling="no" style="border:1px solid #e2e8f0; border-radius:6px; background:#fff;"></iframe></div>` : "");
-  list.innerHTML += `
+          const igMatch = d.videoUrl ? d.videoUrl.match(/instagram\.com\/(?:reel|p|tv)\/([a-zA-Z0-9_-]+)/) : null;
+          const videoHtml = ytId
+            ? `<div class="video-box"><iframe src="https://www.youtube.com/embed/${ytId}" allowfullscreen></iframe></div>`
+            : (igMatch ? `<div style="margin-top:8px;"><iframe src="https://www.instagram.com/p/${igMatch[1]}/embed/" width="100%" height="450" frameborder="0" scrolling="no" style="border:1px solid #e2e8f0; border-radius:6px; background:#fff;"></iframe></div>` : "");
+
+          list.innerHTML += `
             <div class="post-card">
-              <span class="badge">${d.category}</span>
+              ${placeBadge} <span class="badge">${d.category}</span>
               <h4 style="margin:6px 0;">${d.title}</h4>
               <p style="margin:4px 0; font-size:14px; white-space:pre-wrap;">${d.content}</p>
               ${imgHtml}${videoHtml}
               <br>
-              <button class="btn-del" onclick="deletePost('${docSnap.id}')">🗑️ डिलीट करें</button>
+              <button class="btn-del" onclick="deletePost('${docSnap.id}', '${currentTab}')">🗑️ डिलीट करें</button>
             </div>
           `;
         });
@@ -229,9 +264,9 @@ const videoHtml = ytId
       }
     }
 
-    window.deletePost = async (id) => {
+    window.deletePost = async (id, colName) => {
       if (confirm("क्या आप वाकई इस पोस्ट को हटाना चाहते हैं?")) {
-        await deleteDoc(doc(db, "school_posts", id));
+        await deleteDoc(doc(db, colName, id));
         loadPosts();
       }
     };
