@@ -21,15 +21,13 @@
     .gallery-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; }
     .media-card { background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; overflow: hidden; box-shadow: 0 3px 10px rgba(0,0,0,0.08); display: flex; flex-direction: column; }
     .media-card img, .media-card video { width: 100%; height: 220px; object-fit: cover; display: block; cursor: pointer; background: #000; }
-    .media-card iframe { width: 100%; height: 240px; border: none; background: #000; }
+    .media-card iframe { width: 100%; height: 260px; border: none; background: #000; }
 
-    /* फ़ोटो/वीडियो के नीचे का विवरण बॉक्स */
     .media-caption { padding: 12px 14px; text-align: left; flex: 1; }
     .media-caption h3 { margin: 0 0 5px; font-size: 16px; color: #123c67; }
     .media-caption p { margin: 0 0 6px; font-size: 13px; color: #475569; line-height: 1.4; }
-    .media-date { font-size: 11px; color: #64748b; font-weight: bold; }
-
-    .fs-btn { display: block; width: 100%; padding: 8px; background: #e5b84b; color: #123c67; border: none; font-size: 13px; font-weight: bold; cursor: pointer; }
+    .badge { display: inline-block; background: #e6a23c; color: #123c67; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: bold; margin-bottom: 6px; }
+    .fs-btn { display: block; width: 100%; padding: 8px; background: #123c67; color: #fff; border: none; font-size: 13px; font-weight: bold; cursor: pointer; }
     footer { background: #102f50; color: #eaf2fa; text-align: center; padding: 14px; font-size: 13px; }
   </style>
 </head>
@@ -50,42 +48,8 @@
 
   <div class="container">
     <h2 class="page-title">विद्यालय फ़ोटो एवं वीडियो गैलरी</h2>
-
-    <div class="gallery-grid">
-
-      <!-- उदाहरण 1: फ़ोटो (कॉपी करके और फ़ोटो जोड़ें) -->
-      <div class="media-card">
-        <img src="school-photo1.jpg" alt="स्वतंत्रता दिवस कार्यक्रम">
-        <div class="media-caption">
-          <h3>स्वतंत्रता दिवस ध्वजारोहण</h3>
-          <p>विद्यालय प्रांगण में बच्चों एवं अध्यापकों द्वारा 15 अगस्त का भव्य आयोजन।</p>
-          <span class="media-date">दिनांक: 15 अगस्त 2026</span>
-        </div>
-      </div>
-
-      <!-- उदाहरण 2: डायरेक्ट वीडियो (कॉपी करके और वीडियो जोड़ें) -->
-      <div class="media-card">
-        <video controls playsinline>
-          <source src="school-video1.mp4" type="video/mp4">
-        </video>
-        <div class="media-caption">
-          <h3>प्रार्थना सभा एवं पीटी</h3>
-          <p>सुबह की प्रार्थना सभा में बच्चों द्वारा व्यायाम व राष्ट्रगान।</p>
-          <span class="media-date">दिनांक: 10 सितंबर 2026</span>
-        </div>
-      </div>
-
-      <!-- उदाहरण 3: YouTube / Instagram लिंक वाला वीडियो -->
-      <div class="media-card">
-        <iframe src="https://www.youtube.com/embed/VIDEO_ID" allowfullscreen></iframe>
-        <button class="fs-btn" onclick="openMediaModal('iframe', this.previousElementSibling.src, 'वार्षिकोत्सव सांस्कृतिक प्रस्तुति')">⛶ पूरा डिस्प्ले (Full Screen)</button>
-        <div class="media-caption">
-          <h3>वार्षिकोत्सव सांस्कृतिक प्रस्तुति</h3>
-          <p>बच्चों द्वारा प्रस्तुत देशभक्ति गीत एवं नृत्य कार्यक्रम।</p>
-          <span class="media-date">दिनांक: 20 नवंबर 2026</span>
-        </div>
-      </div>
-
+    <div class="gallery-grid" id="galleryPosts">
+      <p style="text-align:center;color:#607086;grid-column:1/-1;">गैलरी की फ़ोटो व वीडियो लोड हो रही हैं...</p>
     </div>
   </div>
 
@@ -140,6 +104,72 @@
         if (src) { e.preventDefault(); openMediaModal("video", src, title); }
       }
     });
+  </script>
+
+  <!-- Firebase से सिर्फ़ gallery_posts लोड करना -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+    import { getFirestore, collection, getDocs, query, orderBy } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCNrsc3ym84lqr_r42q8s6dyn3GAkjlk2A",
+      authDomain: "primary-school-konhiya.firebaseapp.com",
+      projectId: "primary-school-konhiya",
+      storageBucket: "primary-school-konhiya.firebasestorage.app",
+      messagingSenderId: "414170867267",
+      appId: "1:414170867267:web:f274cfa710a1b4fd2056f6",
+      measurementId: "G-20DF1TNNTG"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    function getYouTubeId(url) {
+      if (!url) return null;
+      const match = url.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|v\/|shorts\/)|youtu\.be\/)([^"&?\/\s]{11})/);
+      return match ? match[1] : null;
+    }
+
+    async function loadGallery() {
+      const box = document.getElementById("galleryPosts");
+      try {
+        const q = query(collection(db, "gallery_posts"), orderBy("createdAt", "desc"));
+        const snap = await getDocs(q);
+        if (snap.empty) {
+          box.innerHTML = "<p style='text-align:center;color:#607086;grid-column:1/-1;'>अभी गैलरी में कोई नई फ़ोटो या वीडियो नहीं डाली गई है।</p>";
+          return;
+        }
+        box.innerHTML = "";
+        snap.forEach((docSnap) => {
+          const d = docSnap.data();
+          const imgHtml = d.imageUrl ? `<img src="${d.imageUrl}" alt="${d.title || 'गैलरी फ़ोटो'}">` : "";
+          const ytId = getYouTubeId(d.videoUrl);
+          const igMatch = d.videoUrl ? d.videoUrl.match(/instagram\.com\/(?:reel|p|tv)\/([a-zA-Z0-9_-]+)/) : null;
+          let videoHtml = "";
+          if (ytId) {
+            const src = `https://www.youtube.com/embed/${ytId}`;
+            videoHtml = `<iframe src="${src}" allowfullscreen></iframe><button class="fs-btn" onclick="openMediaModal('iframe','${src}','${(d.title || '').replace(/'/g, '')}')">⛶ पूरा डिस्प्ले (Full Screen)</button>`;
+          } else if (igMatch) {
+            const src = `https://www.instagram.com/p/${igMatch[1]}/embed`;
+            videoHtml = `<iframe src="${src}" allowfullscreen></iframe><button class="fs-btn" onclick="openMediaModal('iframe','${src}','${(d.title || '').replace(/'/g, '')}')">⛶ पूरा डिस्प्ले (Full Screen)</button>`;
+          }
+
+          box.innerHTML += `
+            <div class="media-card">
+              ${imgHtml}${videoHtml}
+              <div class="media-caption">
+                <span class="badge">${d.category || "गैलरी"}</span>
+                <h3>${d.title || ""}</h3>
+                <p>${d.content || ""}</p>
+              </div>
+            </div>
+          `;
+        });
+      } catch (e) {
+        box.innerHTML = "<p style='text-align:center;color:#dc2626;grid-column:1/-1;'>लोड करने में समस्या आई: " + e.message + "</p>";
+      }
+    }
+    loadGallery();
   </script>
 </body>
 </html>
