@@ -338,18 +338,21 @@ countVisitor();
   }
   showLivePosts();
 </script>
-<!-- फ़ोटो और वीडियो फुल-स्क्रीन + ज़ूम (Lightbox) -->
-<div id="mediaModal" style="display:none;position:fixed;z-index:9999;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.94);justify-content:center;align-items:center;flex-direction:column;overflow:auto;">
-  <span onclick="closeMediaModal()" style="position:fixed;top:15px;right:20px;color:#fff;font-size:36px;font-weight:bold;cursor:pointer;z-index:10000;line-height:1;">&times;</span>
+<!-- फ़ोटो ज़ूम + सभी वीडियो (डायरेक्ट, Instagram, YouTube) फुल डिस्प्ले -->
+<div id="mediaModal" style="display:none;position:fixed;z-index:99999;top:0;left:0;width:100vw;height:100vh;background:#000;justify-content:center;align-items:center;flex-direction:column;margin:0;padding:0;overflow:hidden;">
+  <span onclick="closeMediaModal()" style="position:fixed;top:12px;right:18px;color:#fff;font-size:38px;font-weight:bold;cursor:pointer;z-index:100001;line-height:1;background:rgba(0,0,0,0.6);width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;">&times;</span>
   
   <!-- फ़ोटो के लिए -->
-  <img id="modalImg" style="display:none;max-width:95%;max-height:80%;border-radius:8px;transition:transform 0.25s ease;cursor:zoom-in;" onclick="toggleZoom()">
+  <img id="modalImg" style="display:none;max-width:100vw;max-height:100vh;object-fit:contain;transition:transform 0.25s ease;cursor:zoom-in;" onclick="toggleZoom()">
   
-  <!-- वीडियो के लिए -->
-  <video id="modalVideo" controls playsinline style="display:none;max-width:95%;max-height:82%;border-radius:8px;background:#000;"></video>
+  <!-- डायरेक्ट वीडियो के लिए (पूरा डिस्प्ले) -->
+  <video id="modalVideo" controls playsinline style="display:none;width:100vw;height:100vh;object-fit:contain;background:#000;"></video>
+
+  <!-- Instagram / YouTube वीडियो के लिए (पूरा डिस्प्ले) -->
+  <iframe id="modalIframe" allowfullscreen allow="autoplay; encrypted-media; fullscreen" style="display:none;width:100vw;height:100vh;border:none;background:#000;"></iframe>
   
-  <!-- ज़ूम कंट्रोल (सिर्फ़ फ़ोटो के लिए दिखेगा) -->
-  <div id="zoomControls" style="position:fixed;bottom:20px;display:none;gap:12px;z-index:10000;">
+  <!-- ज़ूम कंट्रोल (सिर्फ़ फ़ोटो के लिए) -->
+  <div id="zoomControls" style="position:fixed;bottom:22px;display:none;gap:12px;z-index:100001;">
     <button onclick="zoomImg(0.4)" style="padding:8px 16px;font-size:18px;border:none;border-radius:6px;background:#e5b84b;color:#123c67;font-weight:bold;cursor:pointer;">+</button>
     <button onclick="zoomImg(-0.4)" style="padding:8px 16px;font-size:18px;border:none;border-radius:6px;background:#e5b84b;color:#123c67;font-weight:bold;cursor:pointer;">−</button>
     <button onclick="resetZoom()" style="padding:8px 16px;font-size:14px;border:none;border-radius:6px;background:#fff;color:#123c67;font-weight:bold;cursor:pointer;">रीसेट</button>
@@ -363,13 +366,18 @@ countVisitor();
     const modal = document.getElementById("mediaModal");
     const img = document.getElementById("modalImg");
     const video = document.getElementById("modalVideo");
+    const iframe = document.getElementById("modalIframe");
     const controls = document.getElementById("zoomControls");
 
-    // पहले दोनों को रीसेट करें
     img.style.display = "none";
     video.style.display = "none";
+    iframe.style.display = "none";
     controls.style.display = "none";
     video.pause();
+    iframe.src = "";
+
+    // पीछे का पेज स्क्रॉल न हो
+    document.body.style.overflow = "hidden";
 
     if (type === "img") {
       currentScale = 1;
@@ -381,6 +389,9 @@ countVisitor();
       video.src = src;
       video.style.display = "block";
       video.play();
+    } else if (type === "iframe") {
+      iframe.src = src;
+      iframe.style.display = "block";
     }
 
     modal.style.display = "flex";
@@ -388,9 +399,12 @@ countVisitor();
 
   function closeMediaModal() {
     const video = document.getElementById("modalVideo");
+    const iframe = document.getElementById("modalIframe");
     video.pause();
     video.src = "";
+    iframe.src = "";
     document.getElementById("mediaModal").style.display = "none";
+    document.body.style.overflow = "";
   }
 
   function zoomImg(step) {
@@ -408,7 +422,7 @@ countVisitor();
     document.getElementById("modalImg").style.transform = "scale(" + currentScale + ")";
   }
 
-  // वेबसाइट के किसी भी फ़ोटो या वीडियो पर क्लिक करने पर फुल-स्क्रीन खोलें
+  // फ़ोटो और डायरेक्ट वीडियो पर टैप करते ही पूरा डिस्प्ले
   document.addEventListener("click", function(e) {
     if (e.target.tagName === "IMG" && e.target.id !== "modalImg") {
       openMediaModal("img", e.target.src);
@@ -420,6 +434,21 @@ countVisitor();
       }
     }
   });
+
+  // हर Instagram/YouTube लिंक वाले वीडियो के नीचे "⛶ पूरा डिस्प्ले (Full Screen)" बटन अपने आप जोड़ें
+  function addFullScreenButtons() {
+    document.querySelectorAll("iframe").forEach((fr) => {
+      if (fr.id === "modalIframe" || fr.dataset.fsAdded) return;
+      fr.dataset.fsAdded = "yes";
+      const btn = document.createElement("button");
+      btn.innerText = "⛶ पूरा डिस्प्ले (Full Screen)";
+      btn.style.cssText = "display:block;width:100%;max-width:320px;margin:8px auto 0;padding:8px 14px;background:#123c67;color:#fff;border:none;border-radius:6px;font-size:14px;font-weight:bold;cursor:pointer;";
+      btn.onclick = () => openMediaModal("iframe", fr.src);
+      fr.parentNode.insertBefore(btn, fr.nextSibling);
+    });
+  }
+
+  setInterval(addFullScreenButtons, 1500);
 </script>
 
 </body>
